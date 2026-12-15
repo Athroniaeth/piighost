@@ -4,7 +4,7 @@ import base64
 from pathlib import Path
 
 import pytest
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from piighost.config import load_thread_pipeline
 from piighost.config.models.memory import (
@@ -13,7 +13,6 @@ from piighost.config.models.memory import (
     RedisMemoryConfig,
 )
 from piighost.conversation_memory import RedisConversationMemory
-from piighost.exceptions import ConfigError
 from piighost.pipeline import ThreadAnonymizationPipeline
 
 _KEY_B64 = base64.b64encode(b"0" * 32).decode()
@@ -66,15 +65,19 @@ class TestRedisMemoryConfig:
         config = RedisMemoryConfig.model_validate(_REDIS_MEMORY)
         assert isinstance(config.build(), RedisConversationMemory)
 
-    def test_half_configured_crypto_raises_config_error(self) -> None:
-        """Configuring only a hasher (or only a cipher) is a config error."""
-        config = RedisMemoryConfig(
-            type="redis",
-            url="redis://localhost:6379/0",
-            hasher={"type": "sha256"},
-        )
-        with pytest.raises(ConfigError):
-            config.build()
+    @pytest.mark.parametrize("present", ["hasher", "cipher"])
+    @pytest.mark.parametrize("explicit_null", [False, True])
+    def test_incomplete_crypto_is_rejected_on_parse(
+        self, present: str, explicit_null: bool
+    ) -> None:
+        """Incomplete pairs fail before backend construction."""
+        config: dict[str, object] = {"type": "redis", "url": "redis://localhost:6379/0"}
+        config[present] = _REDIS_MEMORY[present]
+        if explicit_null:
+            missing = "cipher" if present == "hasher" else "hasher"
+            config[missing] = None
+        with pytest.raises(ValidationError, match="both.*hasher.*cipher"):
+            RedisMemoryConfig.model_validate(config)
 
 
 class TestMemoryUnion:
