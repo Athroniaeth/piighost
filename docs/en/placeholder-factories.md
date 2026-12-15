@@ -378,3 +378,10 @@ Subclass `AnyPlaceholderFactory[<tag>]` with the right preservation tag for your
 - [Tool-call strategies](tool-call-strategies.md): how the middleware uses these tokens.
 - [Extending piighost](extending.md): the full protocol reference and the rest of the pipeline injection points.
 - [Limitations](limitations.md): operational consequences of the factory choice.
+
+A truncated label hash can collide. Counter-based identity-preserving factories
+raise `PlaceholderCollisionError` (from `piighost.exceptions`) before returning
+an ambiguous mapping. The error does not include original values. Configure a
+new pipeline or thread with a longer `hash_length` if a short digest collides.
+Do not change the factory settings of a thread that has already issued tokens.
+Label-only and other deliberately irreversible factories are unaffected.

@@ -619,3 +619,19 @@ class TestUnicodeSpaces:
         second = await pipeline.anonymize("Merci Paul\u00a0Martin", "t1")
         assert first.text == "Bonjour <<PERSON:1>>"
         assert second.text == "Merci <<PERSON:1>>"
+
+
+async def test_short_hash_thread_refuses_an_ambiguous_extension() -> None:
+    """Growing a thread fails explicitly before it can return confused references."""
+    from piighost.components.placeholder import LabelHashPlaceholderFactory
+    from piighost.exceptions import PIIGhostError
+
+    names = [f"R{i}" for i in range(17)]
+    pipeline = ThreadAnonymizationPipeline(
+        ExactMatchDetector({name: "REF" for name in names}),
+        anonymizer=Anonymizer(LabelHashPlaceholderFactory(hash_length=1)),
+    )
+    first = await pipeline.anonymize(names[0], "synthetic-thread")
+    assert await pipeline.deanonymize(first.text, "synthetic-thread") == names[0]
+    with pytest.raises(PIIGhostError):
+        await pipeline.anonymize(" ".join(names[1:]), "synthetic-thread")

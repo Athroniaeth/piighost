@@ -16,7 +16,8 @@ class LabelHashPlaceholderFactory(BaseCounterPlaceholderFactory):
     never the value, so the token carries nothing about the PII and consecutive
     entities look unrelated. It is trivially reversible, which does not matter
     since the input is only an ordinal. Distinct entities still get distinct
-    tokens, hence the tag PreservesLabeledIdentityOpaque.
+    tokens, or creation raises PlaceholderCollisionError before an ambiguous
+    mapping is returned, hence the tag PreservesLabeledIdentityOpaque.
 
     Attributes:
         hash_length: How many hex characters of each digest to keep.
