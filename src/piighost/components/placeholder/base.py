@@ -11,6 +11,7 @@ from piighost.components.placeholder.streaming import (
     DEFAULT_PREFIX,
     DEFAULT_SUFFIX,
     IDENTIFIED_INNER,
+    MAX_TOKEN_LENGTH,
     AsyncPlaceholderStreamDecoder,
     PlaceholderStreamDecoder,
     compile_token_pattern,
@@ -84,8 +85,19 @@ class BaseDelimitedPlaceholderFactory:
         self.suffix = suffix
 
     def _wrap(self, inner: str) -> str:
-        """Return the inner form wrapped in the configured delimiters."""
-        return f"{self.prefix}{inner}{self.suffix}"
+        """Return a token that the matching streaming decoder can recognize.
+
+        Reject invalid inner forms and tokens beyond the decoder's character
+        bound before emitting them. Errors never include the original value.
+        """
+        if re.fullmatch(self._inner_pattern, inner) is None:
+            raise ValueError(
+                "Placeholder inner form does not match its factory grammar"
+            )
+        token = f"{self.prefix}{inner}{self.suffix}"
+        if len(token) > MAX_TOKEN_LENGTH:
+            raise ValueError("Placeholder exceeds the 128-character streaming limit")
+        return token
 
     @property
     def token_pattern(self) -> re.Pattern[str]:

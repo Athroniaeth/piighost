@@ -334,7 +334,7 @@ The middleware therefore narrows its accepted type to a pipeline whose tokens ar
 The recognizer's grammar is bounded, not "anything between the delimiters". It reads as follows:
 
 - Inner form: a label, then an optional colon and identifier, such as `<<PERSON>>`{ .placeholder }, `<<PERSON:1>>`{ .placeholder } or `<<PERSON:a1b2c3d4>>`{ .placeholder }.
-- Label: a letter or underscore, then letters, digits, underscores, spaces, or hyphens, so a multi-word label a detector emits, such as `date of birth`, still fits.
+- Label: a Unicode letter or underscore, then Unicode letters, decimal digits, combining marks, underscores, spaces, or hyphens. Composed and decomposed accents are preserved.
 - Identifier: after the colon, alphanumeric, an ordinal or a hex digest.
 
 Arbitrary delimited content is not a token. A C++ shift `cout << x >> y` or a markdown run therefore never trips the invented-token guard.
@@ -378,3 +378,16 @@ Subclass `AnyPlaceholderFactory[<tag>]` with the right preservation tag for your
 - [Tool-call strategies](tool-call-strategies.md): how the middleware uses these tokens.
 - [Extending piighost](extending.md): the full protocol reference and the rest of the pipeline injection points.
 - [Limitations](limitations.md): operational consequences of the factory choice.
+
+**Labels and streaming length**
+
+Label-bearing factories accept a Unicode letter or underscore first, followed by
+Unicode letters, decimal digits, combining marks, underscores, spaces or hyphens.
+Composed and decomposed accents are preserved without normalization. The same
+grammar recognizes tokens in full text and in synchronous or asynchronous streams.
+
+A factory raises `ValueError` before emitting an invalid inner form or a token
+longer than 128 characters, including its delimiters and identifier. This bound
+matches the decoder's trailing buffer, so every issued token can be restored
+regardless of where a stream splits it. Choose a shorter label or delimiters when
+needed. Unknown tokens continue to follow the caller's selected policy.

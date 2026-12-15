@@ -82,3 +82,41 @@ async def test_invented_token_raises() -> None:
     deid = _deid(InventedPlaceholderStrategy.RAISE)
     with pytest.raises(InventedPlaceholderError):
         await _collect(deid.deanonymize_stream(_chunks("<<GHOST:9>>"), "t1"))
+
+
+@pytest.mark.parametrize("label", ["PRENOM", "PRÉNOM", "PRE\u0301NOM"])
+async def test_unicode_stream_matches_full_text_at_every_cut(label: str) -> None:
+    """Issued ASCII and accented labels restore like the complete reply."""
+    pipeline = ThreadAnonymizationPipeline(
+        ExactMatchDetector({"Emma": label}),
+        anonymizer=Anonymizer(LabelCounterPlaceholderFactory()),
+    )
+    deid = TextDeidentifier(pipeline, InventedPlaceholderStrategy.RAISE)
+    token = (await pipeline.anonymize("Emma", "unicode-thread")).text
+    expected = await pipeline.deanonymize(token, "unicode-thread")
+    for cut in range(1, len(token)):
+        assert (
+            await _collect(
+                deid.deanonymize_stream(
+                    _chunks(token[:cut], token[cut:]), "unicode-thread"
+                )
+            )
+            == expected
+        )
+
+
+@pytest.mark.parametrize("strategy", list(InventedPlaceholderStrategy))
+async def test_unknown_unicode_token_keeps_selected_policy(
+    strategy: InventedPlaceholderStrategy,
+) -> None:
+    """Unicode tokens obey KEEP, DROP and RAISE just like ASCII tokens."""
+    deid = _deid(strategy)
+    token = "<<PRÉNOM:9>>"
+    source = deid.deanonymize_stream(_chunks(token[:5], token[5:]), "unknown-unicode")
+    if strategy is InventedPlaceholderStrategy.RAISE:
+        with pytest.raises(InventedPlaceholderError):
+            await _collect(source)
+    else:
+        assert await _collect(source) == (
+            token if strategy is InventedPlaceholderStrategy.KEEP else ""
+        )
