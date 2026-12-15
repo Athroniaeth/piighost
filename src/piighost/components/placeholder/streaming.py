@@ -12,6 +12,7 @@ for how much to hold back never diverge between them.
 """
 
 import re
+import unicodedata
 from collections.abc import Awaitable, Callable
 from typing import NamedTuple
 
@@ -21,11 +22,42 @@ DEFAULT_PREFIX = "<<"
 DEFAULT_SUFFIX = ">>"
 """Default closing delimiter wrapped around a placeholder token."""
 
-LABEL_INNER = r"[A-Za-z_][A-Za-z0-9_ -]*"
+
+def _unicode_label_pattern() -> str:
+    """Build exact Unicode letter and continuation classes using the runtime UCD."""
+    starts: list[int] = []
+    continues: list[int] = []
+    for codepoint in range(0x110000):
+        category = unicodedata.category(chr(codepoint))
+        if category.startswith("L"):
+            starts.append(codepoint)
+        elif category.startswith("M") or category == "Nd":
+            continues.append(codepoint)
+
+    def ranges(points: list[int]) -> str:
+        """Compact consecutive codepoints into regex character-class ranges."""
+        parts: list[str] = []
+        start = end = points[0]
+        for point in points[1:]:
+            if point == end + 1:
+                end = point
+                continue
+            parts.append(chr(start) if start == end else chr(start) + "-" + chr(end))
+            start = end = point
+        parts.append(chr(start) if start == end else chr(start) + "-" + chr(end))
+        return "".join(parts)
+
+    letters = ranges(starts)
+    marks_and_digits = ranges(continues)
+    return "[" + letters + "_][" + letters + marks_and_digits + r"_ \-]*"
+
+
+LABEL_INNER = _unicode_label_pattern()
 """Inner form of a label-only token, such as PERSON or date of birth.
 
-A label starts with a letter or underscore, then letters, digits, underscores,
-spaces, or hyphens, so a multi-word label an LLM or NER detector emits still fits.
+A label starts with a Unicode letter or underscore. Further characters may be
+Unicode letters, decimal digits, combining marks, underscores, spaces or hyphens.
+Composed and decomposed labels keep their original spelling.
 """
 
 IDENTIFIED_INNER = LABEL_INNER + r":[A-Za-z0-9]+"
