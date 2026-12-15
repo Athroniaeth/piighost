@@ -468,7 +468,7 @@ A persistent, multi-worker store. Optionally, it keys each stored message with a
 | `[memory.hasher]` | hasher | | Optional (both or neither). The hasher keying each message |
 | `[memory.cipher]` | cipher | | Optional (both or neither). The cipher encrypting each value |
 
-Configure both `[memory.hasher]` and `[memory.cipher]`, or neither. With neither, the backend stores the mapping in clear and warns. With exactly one, `build()` raises `ConfigError`.
+Configure both `[memory.hasher]` and `[memory.cipher]`, or neither. With neither, the backend stores the mapping in clear and warns. With exactly one, config validation fails before building the backend.
 
 The hasher, `[memory.hasher]`, is discriminated on `type`.
 
@@ -514,7 +514,7 @@ A durable, multi-worker store backed by any SQLAlchemy-supported database (SQLit
 | `[memory.hasher]` | hasher | | Optional (both or neither). The hasher keying each message |
 | `[memory.cipher]` | cipher | | Optional (both or neither). The cipher encrypting each value |
 
-Configure both `[memory.hasher]` and `[memory.cipher]`, or neither, exactly as for Redis. With neither, the backend stores the mapping in clear and warns. With exactly one, `build()` raises `ConfigError`.
+Configure both `[memory.hasher]` and `[memory.cipher]`, or neither, exactly as for Redis. With neither, the backend stores the mapping in clear and warns. With exactly one, config validation fails before building the backend.
 
 The URL must use an async driver, for example `postgresql+asyncpg://...` or `sqlite+aiosqlite://...`. A missing environment variable raises `ConfigError` at build time. Call `await memory.create_schema()` once at startup to create the table.
 

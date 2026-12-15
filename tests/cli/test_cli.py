@@ -61,6 +61,31 @@ class TestValidate:
         assert result.exit_code == 1
         assert "invalid configuration" in result.stderr
 
+    @pytest.mark.parametrize("extension", ["toml", "json"])
+    def test_incomplete_memory_crypto_exits_one(
+        self, tmp_path: Path, extension: str
+    ) -> None:
+        """The CLI rejects incomplete settings without opening a database."""
+        path = tmp_path / f"config.{extension}"
+        if extension == "toml":
+            text = (
+                _VALID_TOML
+                + '\n[memory]\ntype = "sqlalchemy"\n[memory.hasher]\ntype = "sha256"\n'
+            )
+        else:
+            text = json.dumps(
+                {
+                    "detector": {"type": "exact", "values": {"Example": "PERSON"}},
+                    "linker": {"type": "exact"},
+                    "anonymizer": {"placeholder": {"type": "redact"}},
+                    "memory": {"type": "sqlalchemy", "hasher": {"type": "sha256"}},
+                }
+            )
+        path.write_text(text, encoding="utf-8")
+        result = runner.invoke(app, ["validate", str(path)])
+        assert result.exit_code == 1
+        assert "both a hasher and a cipher" in result.stderr
+
     def test_invalid_toml_exits_one(self, tmp_path: Path) -> None:
         """validate on syntactically invalid TOML exits 1."""
         path = _write(tmp_path, "x = = y")

@@ -1,6 +1,7 @@
 """Tests for the SQLAlchemy memory config model."""
 
 import pytest
+from pydantic import ValidationError
 
 from piighost.config.models.memory import SqlAlchemyMemoryConfig
 from piighost.conversation_memory import SqlAlchemyConversationMemory
@@ -24,11 +25,33 @@ class TestBuild:
         with pytest.raises(ConfigError):
             config.build()
 
-    def test_half_configured_crypto_raises_config_error(self) -> None:
-        """Configuring only a hasher (or only a cipher) is a config error."""
-        config = SqlAlchemyMemoryConfig(
-            type="sqlalchemy",
-            hasher={"type": "sha256"},
-        )
-        with pytest.raises(ConfigError):
-            config.build()
+    @pytest.mark.parametrize(
+        "crypto",
+        [
+            {"hasher": {"type": "sha256"}},
+            {"cipher": {"type": "aesgcm"}},
+            {"hasher": None, "cipher": {"type": "aesgcm"}},
+            {"hasher": {"type": "sha256"}, "cipher": None},
+        ],
+    )
+    def test_incomplete_crypto_is_rejected_on_parse(
+        self, crypto: dict[str, object]
+    ) -> None:
+        """The database URL is not needed to reject an incomplete pair."""
+        with pytest.raises(ValidationError, match="both.*hasher.*cipher"):
+            SqlAlchemyMemoryConfig.model_validate({"type": "sqlalchemy", **crypto})
+
+    @pytest.mark.parametrize(
+        "crypto",
+        [
+            {},
+            {"hasher": None, "cipher": None},
+            {"hasher": {"type": "sha256"}, "cipher": {"type": "aesgcm"}},
+        ],
+    )
+    def test_complete_or_absent_crypto_is_valid(
+        self, crypto: dict[str, object]
+    ) -> None:
+        """A complete pair and an absent pair are both valid without a URL."""
+        config = SqlAlchemyMemoryConfig.model_validate({"type": "sqlalchemy", **crypto})
+        assert (config.hasher is None) == (config.cipher is None)

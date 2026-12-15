@@ -1,8 +1,8 @@
 """Conversation memory configuration models, discriminated on type."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Discriminator, Field
+from pydantic import ConfigDict, Discriminator, Field, model_validator
 
 from piighost.config.models.cipher import CipherConfig
 from piighost.config.models.common import _ComponentConfig
@@ -32,7 +32,40 @@ class InMemoryConfig(_ComponentConfig):
         return InMemoryConversationMemory(max_threads=self.max_threads, ttl=self.ttl)
 
 
-class RedisMemoryConfig(_ComponentConfig):
+class _PersistentMemoryConfig(_ComponentConfig):
+    """Shared crypto configuration for persistent memory backends."""
+
+    hasher: HasherConfig | None = None
+    cipher: CipherConfig | None = None
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "oneOf": [
+                {
+                    "required": ["hasher", "cipher"],
+                    "properties": {
+                        "hasher": {"not": {"type": "null"}},
+                        "cipher": {"not": {"type": "null"}},
+                    },
+                },
+                {
+                    "properties": {
+                        "hasher": {"type": "null"},
+                        "cipher": {"type": "null"},
+                    }
+                },
+            ]
+        }
+    )
+
+    @model_validator(mode="after")
+    def _check_crypto_pair(self) -> Self:
+        if (self.hasher is None) != (self.cipher is None):
+            raise ValueError("Configure both a hasher and a cipher, or neither")
+        return self
+
+
+class RedisMemoryConfig(_PersistentMemoryConfig):
     """Config for the Redis conversation memory, persistent and multi-worker.
 
     Attributes:
@@ -47,18 +80,13 @@ class RedisMemoryConfig(_ComponentConfig):
     url: str
     namespace: str = "piighost"
     ttl: int | None = Field(default=None, ge=1)
-    hasher: HasherConfig | None = None
-    cipher: CipherConfig | None = None
 
     def build(self) -> AnyConversationMemory:
         """Build a RedisConversationMemory over a client built from the URL."""
         from redis.asyncio import Redis
 
         from piighost.conversation_memory import RedisConversationMemory
-        from piighost.exceptions import ConfigError
 
-        if (self.hasher is None) != (self.cipher is None):
-            raise ConfigError("Configure both a hasher and a cipher, or neither")
         client = Redis.from_url(self.url)
         hasher = self.hasher.build() if self.hasher is not None else None
         cipher = self.cipher.build() if self.cipher is not None else None
@@ -71,7 +99,7 @@ class RedisMemoryConfig(_ComponentConfig):
         )
 
 
-class SqlAlchemyMemoryConfig(_ComponentConfig):
+class SqlAlchemyMemoryConfig(_PersistentMemoryConfig):
     """Config for the SQLAlchemy conversation memory, durable and long-lived.
 
     Attributes:
@@ -85,8 +113,6 @@ class SqlAlchemyMemoryConfig(_ComponentConfig):
     type: Literal["sqlalchemy"]
     url_env: str = "PIIGHOST_DATABASE_URL"
     table_name: str = "piighost_conversation_messages"
-    hasher: HasherConfig | None = None
-    cipher: CipherConfig | None = None
 
     def build(self) -> AnyConversationMemory:
         """Build a SqlAlchemyConversationMemory over an engine from the URL env."""
@@ -97,8 +123,6 @@ class SqlAlchemyMemoryConfig(_ComponentConfig):
         from piighost.conversation_memory import SqlAlchemyConversationMemory
         from piighost.exceptions import ConfigError
 
-        if (self.hasher is None) != (self.cipher is None):
-            raise ConfigError("Configure both a hasher and a cipher, or neither")
         url = os.environ.get(self.url_env)
         if not url:
             raise ConfigError(

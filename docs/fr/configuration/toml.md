@@ -468,7 +468,7 @@ Un stockage persistant et multi-worker. En option, il indexe chaque message stoc
 | `[memory.hasher]` | hacheur | | Optionnel (les deux ou aucun). Le hacheur qui indexe chaque message |
 | `[memory.cipher]` | cipher | | Optionnel (les deux ou aucun). Le cipher qui chiffre chaque valeur |
 
-Configurez les deux, `[memory.hasher]` et `[memory.cipher]`, ou aucun. Sans aucun, le backend stocke la correspondance en clair et émet un avertissement. Avec un seul, `build()` lève `ConfigError`.
+Configurez les deux, `[memory.hasher]` et `[memory.cipher]`, ou aucun. Sans aucun, le backend stocke la correspondance en clair et émet un avertissement. Avec un seul, la validation de la configuration échoue avant la construction du backend.
 
 Le hacheur, `[memory.hasher]`, est discriminé sur `type`.
 
@@ -514,7 +514,7 @@ Un stockage durable et multi-worker adossé à n'importe quelle base supportée 
 | `[memory.hasher]` | hacheur | | Optionnel (les deux ou aucun). Le hacheur qui indexe chaque message |
 | `[memory.cipher]` | cipher | | Optionnel (les deux ou aucun). Le cipher qui chiffre chaque valeur |
 
-Configurez les deux, `[memory.hasher]` et `[memory.cipher]`, ou aucun, exactement comme pour Redis. Sans aucun, le backend stocke la correspondance en clair et émet un avertissement. Avec un seul, `build()` lève `ConfigError`.
+Configurez les deux, `[memory.hasher]` et `[memory.cipher]`, ou aucun, exactement comme pour Redis. Sans aucun, le backend stocke la correspondance en clair et émet un avertissement. Avec un seul, la validation de la configuration échoue avant la construction du backend.
 
 L'URL doit utiliser un driver async, par exemple `postgresql+asyncpg://...` ou `sqlite+aiosqlite://...`. Une variable d'environnement manquante lève `ConfigError` à la construction. Appelez `await memory.create_schema()` une fois au démarrage pour créer la table.
 
