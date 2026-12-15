@@ -78,3 +78,29 @@ class TestCreate:
         token = LabelHashPlaceholderFactory().create([entity])[entity]
         assert isinstance(token, PreservesLabeledIdentityOpaque)
         assert isinstance(token, str)
+
+
+class TestCollisions:
+    def test_short_hash_refuses_ambiguous_identity_tokens(self) -> None:
+        """Seventeen references cannot share sixteen one-digit hash tokens."""
+        import pytest
+
+        from piighost.exceptions import PIIGhostError
+
+        entities = [
+            _entity(i * 4, i * 4 + len(f"R{i}"), f"R{i}", "REF") for i in range(17)
+        ]
+        with pytest.raises(PIIGhostError) as error:
+            LabelHashPlaceholderFactory(hash_length=1).create(entities)
+        assert all(entity.text not in str(error.value) for entity in entities)
+
+    def test_default_hash_preserves_unique_tokens(self) -> None:
+        """Ordinary hashes remain deterministic and distinct."""
+        entities = [
+            _entity(i * 4, i * 4 + len(f"R{i}"), f"R{i}", "REF") for i in range(17)
+        ]
+        factory = LabelHashPlaceholderFactory()
+        first = factory.create(entities[:1])
+        whole = factory.create(entities)
+        assert len(set(whole.values())) == len(entities)
+        assert whole[entities[0]] == first[entities[0]]

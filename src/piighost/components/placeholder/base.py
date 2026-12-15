@@ -19,6 +19,7 @@ from piighost.components.placeholder.tags import (
     PreservationT_co,
     PreservesLabeledIdentityOpaque,
 )
+from piighost.exceptions import PlaceholderCollisionError
 from piighost.models import Entity
 
 
@@ -148,10 +149,18 @@ class BaseCounterPlaceholderFactory(
         """Return a per-label numbered token for every entity, in order."""
         counters: dict[str, int] = defaultdict(int)
         tokens: dict[Entity, PreservesLabeledIdentityOpaque] = {}
+        owners: dict[str, Entity] = {}
 
         for entity in entities:
             counters[entity.label] += 1
-            tokens[entity] = self._token(entity.label, counters[entity.label])
+            token = self._token(entity.label, counters[entity.label])
+            if token in owners and owners[token] != entity:
+                raise PlaceholderCollisionError(
+                    "Placeholder collision: distinct entities received the same token. "
+                    "Use a longer hash or a different factory."
+                )
+            owners[token] = entity
+            tokens[entity] = token
 
         return tokens
 

@@ -170,6 +170,14 @@ class InvalidKeyLengthError(CipherError):
     """Raised when a cipher is built with a key of an unsupported length."""
 
 
+class PlaceholderCollisionError(PIIGhostError):
+    """Raised before distinct identities can receive the same placeholder.
+
+    The error contains no original values. Use a larger hash or another
+    identity-preserving factory when configuring a new pipeline or thread.
+    """
+
+
 class AnonymizerError(PIIGhostError):
     """Base class for errors raised by an anonymizer.
 
