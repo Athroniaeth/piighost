@@ -85,3 +85,21 @@ jobs:
           slug: Athroniaeth/piighost
           files: ./coverage.xml
           fail_ci_if_error: false
+
+  llama-index:
+    name: LlamaIndex adapter (offline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --dev --extra llama-index --no-progress -q
+      # Without the extra, the test modules skip during collection.
+      - name: Check the optional dependency is importable
+        run: uv run --no-sync python -c "import llama_index.core"
+      - name: Run offline query and transform tests
+        run: >-
+          uv run --no-sync pytest -rA
+          tests/integrations/llama_index/test_query_engine.py
+          tests/integrations/llama_index/test_transform.py
