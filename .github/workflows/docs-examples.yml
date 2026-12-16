@@ -1,0 +1,34 @@
+name: Documentation examples
+
+on:
+  pull_request:
+    branches: [master, develop]
+    paths:
+      - "**/*.md"
+      - "docs/**"
+      - "tests/docs/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/docs-examples.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-examples:
+    name: Offline documentation examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked --dev --no-progress -q
+      - name: Check the English and French quickstarts and offline CLI tutorial
+        run: >-
+          uv run --offline --no-sync pytest -q --disable-warnings
+          tests/docs/test_snippets.py tests/docs/test_configuration_tutorial.py
+          -k 'quickstart or offline-steps'
