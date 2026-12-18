@@ -52,7 +52,10 @@ from sqlalchemy import (
     select,
     update,
 )
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 _DEFAULT_TABLE = "piighost_conversation_messages"
 """Default table name holding every thread's message detections."""
@@ -126,14 +129,56 @@ class SqlAlchemyConversationMemory:
     ) -> None:
         """Cache the detections found in a message, replacing any prior entry.
 
-        The check-then-write is not atomic across concurrent transactions on the same
-        message, a portable choice over dialect-specific upsert; a rare concurrent
-        double-insert of the same message raises the unique-constraint error.
+        The insert is conflict-aware on (thread_id, message_digest), so
+        concurrent first writes of the same message store one row and both
+        callers succeed. An existing row is updated in place, keeping its id
+        and first-seen order for corrections.
         """
         digest = message_digest(message, self._hasher)
         blob = self._serialize(detections)
-        table = self._table
+        values = {
+            "role": role.value,
+            "detections": blob,
+            "detection_count": len(detections),
+        }
         async with self._engine.begin() as conn:
+            await self._upsert_message(conn, thread_id, digest, values)
+
+    async def _upsert_message(
+        self,
+        conn: AsyncConnection,
+        thread_id: str,
+        digest: str,
+        values: dict[str, Any],
+    ) -> None:
+        """Insert a message row, or update it in place when it already exists."""
+        table = self._table
+        index_elements = [table.c.thread_id, table.c.message_digest]
+        dialect = self._engine.dialect.name
+        if dialect == "sqlite":
+            stmt = sqlite_insert(table).values(
+                thread_id=thread_id, message_digest=digest, **values
+            )
+            await conn.execute(
+                stmt.on_conflict_do_update(index_elements=index_elements, set_=values)
+            )
+            return
+        if dialect == "postgresql":
+            stmt = postgresql_insert(table).values(
+                thread_id=thread_id, message_digest=digest, **values
+            )
+            await conn.execute(
+                stmt.on_conflict_do_update(index_elements=index_elements, set_=values)
+            )
+            return
+        try:
+            async with conn.begin_nested():
+                await conn.execute(
+                    insert(table).values(
+                        thread_id=thread_id, message_digest=digest, **values
+                    )
+                )
+        except IntegrityError:
             found = (
                 await conn.execute(
                     select(table.c.id).where(
@@ -142,23 +187,11 @@ class SqlAlchemyConversationMemory:
                     )
                 )
             ).first()
-            values = {
-                "role": role.value,
-                "detections": blob,
-                "detection_count": len(detections),
-            }
             if found is None:
-                await conn.execute(
-                    insert(table).values(
-                        thread_id=thread_id,
-                        message_digest=digest,
-                        **values,
-                    )
-                )
-            else:
-                await conn.execute(
-                    update(table).where(table.c.id == found.id).values(**values)
-                )
+                raise
+            await conn.execute(
+                update(table).where(table.c.id == found.id).values(**values)
+            )
 
     async def get_detections(
         self,

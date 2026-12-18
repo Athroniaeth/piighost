@@ -1,11 +1,15 @@
 """Tests for the SQLAlchemy conversation memory backend."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.util.concurrency import await_only
 
 from piighost.components.detector import ExactMatchDetector
 from piighost.conversation_memory import (
@@ -14,6 +18,7 @@ from piighost.conversation_memory import (
 )
 from piighost.conversation_memory.base import MessageRole
 from piighost.exceptions import PIIGhostSecurityWarning
+from piighost.pipeline import ThreadAnonymizationPipeline
 
 _AES_KEY = b"0123456789abcdef0123456789abcdef"
 """A 32-byte key, the AES-256 size."""
@@ -194,3 +199,42 @@ class TestIsLatest:
     ) -> None:
         """A thread never written to holds no latest message."""
         assert await memory.is_latest("never", "m1") is False
+
+
+class TestConcurrency:
+    async def test_concurrent_identical_first_writes_both_succeed(
+        self, tmp_path: Path
+    ) -> None:
+        """Two simultaneous first writes share one row and return one token."""
+        url = f"sqlite+aiosqlite:///{tmp_path / 'threads.db'}"
+        engine = create_async_engine(url)
+        try:
+            memory = SqlAlchemyConversationMemory(engine)
+            await memory.create_schema()
+            detector = ExactMatchDetector({"R01": "REF"})
+            pipes = [
+                ThreadAnonymizationPipeline(detector, memory=memory) for _ in range(2)
+            ]
+            gate = asyncio.Barrier(2)
+
+            @event.listens_for(engine.sync_engine, "after_cursor_execute")
+            def align(
+                conn: Any,
+                cursor: Any,
+                statement: str,
+                params: Any,
+                context: Any,
+                many: bool,
+            ) -> None:
+                """Align the old check-then-write schedule without changing SQL."""
+                if statement.startswith("SELECT piighost_conversation_messages.id "):
+                    await_only(asyncio.wait_for(gate.wait(), timeout=5))
+
+            results = await asyncio.gather(
+                *(pipe.anonymize("R01", "t") for pipe in pipes)
+            )
+            assert [result.text for result in results] == ["<<REF:1>>", "<<REF:1>>"]
+            assert len(await memory.get_detections("t")) == 1
+            assert await pipes[0].deanonymize("<<REF:1>>", "t") == "R01"
+        finally:
+            await engine.dispose()
