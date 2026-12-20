@@ -146,8 +146,10 @@ class ThreadAnonymizationPipeline(BaseAnonymizationPipeline[PreservationT]):
                 detections, cache_hit = await self._detect(text, thread_id, role)
                 span.set_attribute("cache_hit", cache_hit)
                 span.set_attribute("count", len(detections))
-                span.set_output(self._payload_detections(detections))
-            root.set_input(self._payload_text(text, detections))
+                if self._tracer.is_active():
+                    span.set_output(self._payload_detections(detections))
+            if self._tracer.is_active():
+                root.set_input(self._payload_text(text, detections))
 
             thread_tokens = await self._thread_tokens(thread_id)
             token_of = {
@@ -158,7 +160,8 @@ class ThreadAnonymizationPipeline(BaseAnonymizationPipeline[PreservationT]):
 
             with self._tracer.span("piighost.link") as span:
                 message_entities = self.linker.link(detections)
-                span.set_output(self._payload_entities(message_entities))
+                if self._tracer.is_active():
+                    span.set_output(self._payload_entities(message_entities))
 
             message_tokens = {
                 entity: token_of[entity.detections[0]]
