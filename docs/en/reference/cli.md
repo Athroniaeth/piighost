@@ -8,6 +8,12 @@ Module: `piighost.cli`
 pip install "piighost[config]"
 ```
 
+Remote commands using `--api` also need the `client` extra.
+
+```bash
+pip install "piighost[config,client]"
+```
+
 The tool needs `typer`, shipped with the `config` extra. If `typer` is missing, the CLI prints a short install hint to stderr and exits `1`, rather than a traceback. The `validate` and `schema` subcommands instantiate no pipeline component. So they build no detector and load no model. They are therefore fast and safe to run in CI.
 
 ---
@@ -79,7 +85,7 @@ piighost anonymize [TEXT] [--config PATH | --api URL] [--thread-id ID] [--json]
 | `--thread-id ID` | Thread id for the API or a thread-scoped config (default `default`) |
 | `--json` | Print the de-identified text and the detections as JSON |
 
-`--config` and `--api` are mutually exclusive. With `--json`, the output is `{"anonymized_text": ..., "detections": [...]}`. The listed detections are those the text replaced, after overlap resolution, overrides and the expander. A configuration that does not validate prints the same message as `validate` and exits `1`. When a catalog group cannot be pulled, the command prints `Could not pull from the catalog:` followed by the cause and exits `1`. `--api` sends no API key. So it reaches only a server started with `PIIGHOST_ALLOW_ANONYMOUS`, see [Server CLI](api-cli.md).
+`--config` and `--api` are mutually exclusive. With `--json`, the output is `{"anonymized_text": ..., "detections": [...]}`. The listed detections are those the text replaced, after overlap resolution, overrides and the expander. Remote JSON uses the entities returned by the same de-identification request, with every occurrence in source order. Detection `text` fields contain the original values, even though `anonymized_text` contains placeholders. A configuration that does not validate prints the same message as `validate` and exits `1`. When a catalog group cannot be pulled, the command prints `Could not pull from the catalog:` followed by the cause and exits `1`. `--api` sends no API key. So it reaches only a server started with `PIIGHOST_ALLOW_ANONYMOUS`, see [Server CLI](api-cli.md).
 
 ---
 

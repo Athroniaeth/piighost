@@ -35,6 +35,8 @@ The output should be:
 
 `Patrick`{ .pii } becomes `<<PERSON:1>>`{ .placeholder } on the server, and `deanonymize` sends the tokenized text to the server, which restores it. Nothing about the mapping lives in your process.
 
+For the replacements made in one request, `anonymize_detailed` returns a tuple of the de-identified text and a list of `Entity` objects from that response. Their detections contain original values and source offsets. These details describe actual replacements, while `detect` only previews detection. Treat the returned details as confidential data.
+
 ## 3. Forget a thread
 
 `forget_thread` erases the thread on the server and returns the count of what was dropped, the same as the local pipeline.

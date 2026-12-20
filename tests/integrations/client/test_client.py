@@ -60,6 +60,67 @@ class TestAnonymize:
         assert body["role"] == "assistant"
 
 
+class TestAnonymizeDetailed:
+    async def test_returns_actual_entities_and_forwards_role(self) -> None:
+        """Detailed anonymization decodes original offsets from its single response."""
+        requests: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            """Return one entity with two replaced occurrences."""
+            requests.append(request)
+            detections = [
+                {
+                    "text": "Ada",
+                    "label": "PERSON",
+                    "start_pos": start,
+                    "end_pos": start + 3,
+                    "confidence": 0.9,
+                }
+                for start in (0, 8)
+            ]
+            entity = {
+                "label": "PERSON",
+                "placeholder": "<<PERSON:1>>",
+                "detections": detections,
+            }
+            return httpx.Response(
+                200,
+                json={
+                    "anonymized_text": "<<PERSON:1>> and <<PERSON:1>>",
+                    "entities": [entity],
+                },
+            )
+
+        client = _client(handler)
+        text, entities = await client.anonymize_detailed(
+            "Ada and Ada", "t1", MessageRole.ASSISTANT
+        )
+        assert len(requests) == 1
+        assert requests[0].url.path == "/v1/anonymize"
+        assert json.loads(requests[0].content) == {
+            "text": "Ada and Ada",
+            "thread_id": "t1",
+            "role": "assistant",
+        }
+        assert text == "<<PERSON:1>> and <<PERSON:1>>"
+        assert len(entities) == 1
+        assert entities[0].text == "Ada"
+        assert entities[0].spans == (Span(0, 3), Span(8, 11))
+        assert all(d.confidence == 0.9 for d in entities[0].detections)
+
+    async def test_http_failures_remain_remote_errors(self) -> None:
+        """Detailed anonymization propagates a failed request without a preview."""
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            """Return a server error without an anonymization body."""
+            return httpx.Response(503, text="unavailable")
+
+        client = _client(handler)
+        with pytest.raises(RemoteError) as error:
+            await client.anonymize_detailed("Ada", "t1")
+        assert error.value.status_code == 503
+
+
 class TestAnonymizeCorrected:
     async def test_posts_serialized_detections(self) -> None:
         """anonymize_corrected posts the corrected detections as dicts."""
