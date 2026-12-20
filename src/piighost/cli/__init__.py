@@ -151,20 +151,21 @@ async def _anonymize(
 async def _anonymize_remote(
     text: str, api: str, thread_id: str, as_json: bool
 ) -> tuple[str, list[dict[str, Any]]]:
-    """Anonymize a text through a remote piighost-api, previewing detections for JSON."""
+    """Anonymize remotely and report actual replacements for JSON output."""
     from piighost.integrations.client import PIIGhostClient
 
     async with PIIGhostClient(api) as client:
-        result = await client.anonymize(text, thread_id)
-        detections: list[dict[str, Any]] = []
         if as_json:
-            entities = await client.detect(text, thread_id)
+            anonymized, entities = await client.anonymize_detailed(text, thread_id)
             detections = [
                 detection.to_dict()
                 for entity in entities
                 for detection in entity.detections
             ]
-        return result.text, detections
+            ordered = sorted(detections, key=lambda detection: detection["start"])
+            return anonymized, ordered
+        result = await client.anonymize(text, thread_id)
+        return result.text, []
 
 
 async def _anonymize_local(

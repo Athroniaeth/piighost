@@ -35,6 +35,8 @@ La sortie doit être :
 
 `Patrick`{ .pii } devient `<<PERSON:1>>`{ .placeholder } sur le serveur, et `deanonymize` envoie le texte à jetons au serveur, qui le restaure. Rien de la table ne vit dans votre processus.
 
+Pour obtenir les remplacements d’une requête, `anonymize_detailed` renvoie un tuple contenant le texte dé-identifié et une liste d’objets `Entity` issus de cette réponse. Leurs détections contiennent les valeurs originales et leurs positions dans le texte source. Ces détails décrivent les remplacements effectués, tandis que `detect` donne seulement un aperçu des détections. Traitez les détails renvoyés comme des données confidentielles.
+
 ## 3. Oublier une conversation
 
 `forget_thread` efface la conversation sur le serveur et renvoie le compte de ce qui a été supprimé, comme le pipeline local.

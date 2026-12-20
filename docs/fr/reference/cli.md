@@ -8,6 +8,12 @@ Module : `piighost.cli`
 pip install "piighost[config]"
 ```
 
+Les commandes distantes avec `--api` nécessitent aussi l'extra `client`.
+
+```bash
+pip install "piighost[config,client]"
+```
+
 L'outil a besoin de `typer`, livré avec l'extra `config`. Si `typer` manque, la CLI imprime un court message d'installation sur stderr et sort en `1`, plutôt qu'une traceback. Les sous-commandes `validate` et `schema` n'instancient aucun composant du pipeline. Elles ne construisent donc aucun détecteur et ne chargent aucun modèle. Elles sont ainsi rapides et sûres à lancer en CI.
 
 ---
@@ -79,7 +85,7 @@ piighost anonymize [TEXT] [--config PATH | --api URL] [--thread-id ID] [--json]
 | `--thread-id ID` | Identifiant de conversation pour l'API ou une config à mémoire (défaut `default`) |
 | `--json` | Imprime le texte dé-identifié et les détections en JSON |
 
-`--config` et `--api` sont mutuellement exclusifs. Avec `--json`, la sortie est `{"anonymized_text": ..., "detections": [...]}`. Les détections listées sont celles que le texte a remplacées, après la résolution des chevauchements, les overrides et l'expander. Une configuration qui ne passe pas la validation affiche le même message que `validate` et sort avec le code `1`. Quand un groupe du catalogue ne peut pas être tiré, la commande imprime `Could not pull from the catalog:` suivi de la cause et sort avec le code `1`. `--api` n'envoie aucune clé d'API. Il ne joint donc qu'un serveur démarré avec `PIIGHOST_ALLOW_ANONYMOUS`, voir [CLI du serveur](api-cli.md).
+`--config` et `--api` sont mutuellement exclusifs. Avec `--json`, la sortie est `{"anonymized_text": ..., "detections": [...]}`. Les détections listées sont celles que le texte a remplacées, après la résolution des chevauchements, les overrides et l'expander. Le JSON distant utilise les entités renvoyées par la même requête de dé-identification, avec chaque occurrence dans l’ordre du texte source. Les champs `text` des détections contiennent les valeurs originales, même si `anonymized_text` contient des placeholders. Une configuration qui ne passe pas la validation affiche le même message que `validate` et sort avec le code `1`. Quand un groupe du catalogue ne peut pas être tiré, la commande imprime `Could not pull from the catalog:` suivi de la cause et sort avec le code `1`. `--api` n'envoie aucune clé d'API. Il ne joint donc qu'un serveur démarré avec `PIIGHOST_ALLOW_ANONYMOUS`, voir [CLI du serveur](api-cli.md).
 
 ---
 

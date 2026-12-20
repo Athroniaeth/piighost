@@ -39,9 +39,9 @@ class PIIGhostClient:
     declared by the recognizer, defaulting to the standard delimited grammar a
     piighost server emits, overridable when the server is configured otherwise.
 
-    Beyond the strict port it exposes two conveniences a local pipeline offers
-    through its parts: detect previews a message's entities without anonymizing,
-    and labels returns the detector's label vocabulary.
+    Beyond the strict port, anonymize_detailed returns the text and entities
+    actually replaced in one response. detect previews a message's entities
+    without anonymizing, and labels returns the detector's label vocabulary.
     """
 
     def __init__(
@@ -98,6 +98,26 @@ class PIIGhostClient:
         data = await self._post("/v1/anonymize", payload)
         anonymized_text = cast(str, data["anonymized_text"])
         return Anonymization(text=anonymized_text, tokens={})
+
+    async def anonymize_detailed(
+        self, text: str, thread_id: str, role: MessageRole = MessageRole.USER
+    ) -> tuple[str, list[Entity]]:
+        """Return the anonymized text and replaced entities from one response.
+
+        Entities include each occurrence's original text and source offsets.
+        They describe actual replacements, unlike the detect preview. The
+        thread's full token map remains on the server.
+        """
+        payload: dict[str, object] = {
+            "text": text,
+            "thread_id": thread_id,
+            "role": role.value,
+        }
+        data = await self._post("/v1/anonymize", payload)
+        anonymized_text = cast(str, data["anonymized_text"])
+        entities = cast("list[dict[str, object]]", data["entities"])
+        rebuilt = [self._entity_from_wire(entity) for entity in entities]
+        return anonymized_text, rebuilt
 
     async def anonymize_corrected(
         self, text: str, thread_id: str, detections: list[Detection]
@@ -221,7 +241,7 @@ class PIIGhostClient:
 
     @classmethod
     def _entity_from_wire(cls, entity: dict[str, object]) -> Entity:
-        """Rebuild an Entity from the server's detection preview wire shape."""
+        """Rebuild an Entity from a server preview or anonymization response."""
         detections = cast("list[dict[str, object]]", entity["detections"])
         rebuilt = tuple(cls._detection_from_wire(detection) for detection in detections)
         return Entity(detections=rebuilt)
