@@ -3,8 +3,8 @@
 A tracer opens named spans as context managers; nesting comes from the ambient
 tracing context, so a span opened inside another becomes its child. The handle
 records an input payload, an output payload, and scalar attributes. The no-op
-implementations record nothing and cost nothing, so a pipeline can always emit
-without checking whether tracing is configured.
+implementations record nothing. Pipelines check tracer activity before building
+trace-only payloads, so an inactive consumer does not trigger payload work.
 """
 
 from collections.abc import Iterator

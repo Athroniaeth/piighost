@@ -342,7 +342,7 @@ class BaseAnonymizationPipeline(Generic[PreservationT]):
         with self._stage_span("piighost.guard", self.guard) as span:
             cleared = await self._cleared_values(text)
             verdict = await self._guard(rendered, expected | cleared)
-            if verdict is not None:
+            if verdict is not None and self._tracer.is_active():
                 labels = sorted({d.label for d in verdict.detections})
                 span.set_output({"flagged": verdict.flagged, "labels": labels})
 
@@ -395,11 +395,13 @@ class AnonymizationPipeline(BaseAnonymizationPipeline[PreservationT]):
             with self._tracer.span("piighost.detect") as span:
                 detections = await self.detector.detect(text)
                 span.set_attribute("count", len(detections))
-                span.set_output(self._payload_detections(detections))
+                if self._tracer.is_active():
+                    span.set_output(self._payload_detections(detections))
 
             with self._stage_span("piighost.override", self.override):
                 detections = await self._override(text, detections)
-            root.set_input(self._payload_text(text, detections))
+            if self._tracer.is_active():
+                root.set_input(self._payload_text(text, detections))
 
             with self._tracer.span("piighost.overlap"):
                 detections = self.overlap_resolver.resolve(detections)
@@ -408,7 +410,8 @@ class AnonymizationPipeline(BaseAnonymizationPipeline[PreservationT]):
 
             with self._tracer.span("piighost.link") as span:
                 entities = self.linker.link(detections)
-                span.set_output(self._payload_entities(entities))
+                if self._tracer.is_active():
+                    span.set_output(self._payload_entities(entities))
 
             with self._stage_span("piighost.entity_resolve", self.entity_resolver):
                 entities = self._resolve_entities(entities)
