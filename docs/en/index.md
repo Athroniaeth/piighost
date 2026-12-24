@@ -15,14 +15,16 @@ This de-identification spots confidential data with pluggable detectors (regex, 
 
 With the conversational pipeline, this placeholder stays the same from one message to the next. That pipeline keeps the mapping between a value and its placeholder across the whole conversation. If `john.doe@example.com`{ .pii } reappears three messages later, the placeholder is still `<<EMAIL:1>>`{ .placeholder }, so the LLM can follow the thread.
 
-The LLM therefore only receives de-identified text. When it returns placeholders, for example by answering "Hello `<<PERSON:1>>`{ .placeholder }", `piighost` replaces them with the real values. The user sees `John Doe`{ .pii } and never sees the de-identification.
+In this example, the LLM sees placeholders instead of the name and email address. Any value the detector misses can reach the LLM in plain text.
+
+When the LLM replies "Hello `<<PERSON:1>>`{ .placeholder }", `piighost` restores the name. The user sees "Hello `John Doe`{ .pii }".
 
 The same mechanism protects agents that call tools. With the LangChain middleware, a tool that needs the real email address receives it in clear, while the LLM that supplies it only writes `<<EMAIL:1>>`{ .placeholder }.
 
 ![A user chats with an agent, confidential values are replaced by placeholders before reaching the LLM and restored afterwards for the user and for tool calls.](assets/deid-chat-light.svg#only-light)
 ![A user chats with an agent, confidential values are replaced by placeholders before reaching the LLM and restored afterwards for the user and for tool calls.](assets/deid-chat-dark.svg#only-dark)
 
-*Full round trip of an agent request. The user and the tool see the real values, the LLM sees only placeholders.*
+*The user and the tool see the real values. The LLM sees placeholders for the detected values.*
 { .figure-caption }
 
 !!! note "Reversible de-identification"
