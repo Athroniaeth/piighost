@@ -19,7 +19,9 @@ Cette dé-identification repère les données confidentielles grâce à des dét
 
 Ce placeholder reste le même d'un message à l'autre avec le pipeline conversationnel, qui garde la correspondance entre une valeur et son placeholder sur toute la conversation. Si `john.doe@example.com` réapparaît trois messages plus tard, le placeholder reste `<<EMAIL:1>>`, ce qui permet au LLM de suivre le fil.
 
-Le LLM ne reçoit donc que du texte dé-identifié. Quand il retourne des placeholders, par exemple en répondant `Bonjour <<PERSON:1>>`, `piighost` les remplace par les vraies valeurs. L'utilisateur voit `John Doe` et ne voit jamais la dé-identification.
+Dans cet exemple, le LLM voit des placeholders à la place du nom et de l'adresse mail. Une valeur que le détecteur ne repère pas peut parvenir au LLM en clair.
+
+Quand le LLM répond `Bonjour <<PERSON:1>>`, `piighost` restaure le nom. L'utilisateur voit `Bonjour John Doe`.
 
 La même mécanique protège les agents qui appellent des outils. Avec le middleware LangChain, un outil qui a besoin de la vraie adresse mail la reçoit en clair, alors que le LLM qui la fournit n'écrit que `<<EMAIL:1>>`.
 
@@ -27,7 +29,7 @@ La même mécanique protège les agents qui appellent des outils. Avec le middle
   <img alt="Un utilisateur discute avec un agent, les valeurs confidentielles sont remplacées par des placeholders avant d'atteindre le modèle puis restaurées pour l'utilisateur et pour les appels d'outils." src="https://raw.githubusercontent.com/Athroniaeth/piighost/master/docs/assets/deid-chat-fr-dark.gif" width="760">
 </p>
 
-*Le LLM ne voit que des placeholders. L'outil reçoit la vraie adresse, l'utilisateur reçoit une réponse en clair, et le code de l'agent ne change pas.*
+*Le LLM voit un placeholder à la place de l'adresse mail. L'outil reçoit la vraie adresse, l'utilisateur reçoit une réponse en clair, et le code de l'agent ne change pas.*
 
 > [!NOTE]
 > Cette correspondance conservée fait de la dé-identification une pseudonymisation au sens du RGPD, pas une anonymisation définitive. Avec le pipeline conversationnel, les valeurs réelles restent stockées le temps de la conversation et doivent être protégées en conséquence.

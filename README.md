@@ -19,7 +19,9 @@ This de-identification spots confidential data with pluggable detectors (regex, 
 
 This placeholder stays the same from one message to the next with the conversational pipeline, which keeps the mapping between a value and its placeholder across the whole conversation. If `john.doe@example.com` reappears three messages later, the placeholder is still `<<EMAIL:1>>`, which lets the LLM follow the thread.
 
-The LLM therefore only receives de-identified text. When it returns placeholders, for example by answering `Hello <<PERSON:1>>`, `piighost` replaces them with the real values. The user sees `John Doe` and never sees the de-identification.
+In this example, the LLM sees placeholders instead of the name and email address. Any value the detector misses can reach the LLM in plain text.
+
+When the LLM replies `Hello <<PERSON:1>>`, `piighost` restores the name. The user sees `Hello John Doe`.
 
 The same mechanism protects agents that call tools. With the LangChain middleware, a tool that needs the real email address receives it in clear, while the LLM that supplies it only writes `<<EMAIL:1>>`.
 
@@ -27,7 +29,7 @@ The same mechanism protects agents that call tools. With the LangChain middlewar
   <img alt="A user chats with an agent, confidential values are replaced by placeholders before reaching the LLM and restored afterwards for the user and for tool calls." src="https://raw.githubusercontent.com/Athroniaeth/piighost/master/docs/assets/deid-chat-dark.gif" width="760">
 </p>
 
-*The LLM only sees placeholders. The tool receives the real address, the user gets a clear-text reply, and your agent code stays the same.*
+*The LLM sees a placeholder for the email address. The tool receives the real address, the user gets a clear-text reply, and your agent code stays the same.*
 
 > [!NOTE]
 > This retained mapping makes the de-identification a pseudonymization under the GDPR, not a definitive anonymization. With the conversational pipeline, the real values stay stored for the duration of the conversation and must be protected accordingly.

@@ -15,14 +15,16 @@ Cette dé-identification repère les données confidentielles grâce à des dét
 
 Avec le pipeline conversationnel, ce placeholder reste le même d'un message à l'autre. Ce pipeline garde la correspondance entre une valeur et son placeholder sur toute la conversation. Si `john.doe@example.com`{ .pii } réapparaît trois messages plus tard, le placeholder reste `<<EMAIL:1>>`{ .placeholder }, et le LLM peut ainsi suivre le fil.
 
-Le LLM ne reçoit donc que du texte dé-identifié. Quand il retourne des placeholders, par exemple en répondant "Bonjour `<<PERSON:1>>`{ .placeholder }", `piighost` les remplace par les vraies valeurs. L'utilisateur voit `John Doe`{ .pii } et ne voit jamais la dé-identification.
+Dans cet exemple, le LLM voit des placeholders à la place du nom et de l'adresse mail. Une valeur que le détecteur ne repère pas peut parvenir au LLM en clair.
+
+Quand le LLM répond "Bonjour `<<PERSON:1>>`{ .placeholder }", `piighost` restaure le nom. L'utilisateur voit "Bonjour `John Doe`{ .pii }".
 
 La même mécanique protège les agents qui appellent des outils. Avec le middleware LangChain, un outil qui a besoin de la vraie adresse mail la reçoit en clair, alors que le LLM qui la fournit n'écrit que `<<EMAIL:1>>`{ .placeholder }.
 
 ![Un utilisateur discute avec un agent, les valeurs confidentielles sont remplacées par des placeholders avant d'atteindre le LLM puis restaurées pour l'utilisateur et pour les appels d'outils.](assets/deid-chat-light.svg#only-light)
 ![Un utilisateur discute avec un agent, les valeurs confidentielles sont remplacées par des placeholders avant d'atteindre le LLM puis restaurées pour l'utilisateur et pour les appels d'outils.](assets/deid-chat-dark.svg#only-dark)
 
-*Aller-retour complet d'une requête agent. L'utilisateur et l'outil voient les vraies valeurs, le LLM ne voit que des placeholders.*
+*L'utilisateur et l'outil voient les vraies valeurs. Le LLM voit des placeholders à la place des valeurs détectées.*
 { .figure-caption }
 
 !!! note "Dé-identification réversible"
